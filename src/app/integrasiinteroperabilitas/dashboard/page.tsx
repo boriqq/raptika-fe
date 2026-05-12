@@ -1,0 +1,380 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  CartesianGrid, Legend,
+} from "recharts";
+import { getReports, exportReport } from "@/services/api";
+
+const MONTHS = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGS","SEP","OKT","NOV","DES"];
+
+const TEAM_LABEL = "Integrasi-Interoperabilitas";
+const TEAM_BE_NAME = "Integrasi Interoperabilitas";
+const TEAM_ROUTE = "integrasiinteroperabilitas";
+
+const LAYANAN_ADM = [
+  "Penataan Sumber Daya Manusia Aparatur",
+  "Penyelenggaraan Kearsipan",
+  "Data dan Informasi Pemerintahan",
+  "Dukungan Organisasi/Tata Kelola Organisasi",
+  "Pengelolaan Penerimaan dan Pendapatan",
+  "Pengelolaan Kekayaan Negara/Daerah",
+  "Perencanaan dan Penganggaran APBN/APBD",
+  "Pengadaan Barang/Jasa Pemerintah",
+  "Pengelolaan Pengeluaran dan Belanja Daerah",
+  "Pengelolaan Aset",
+  "Pengelolaan SDM Aparatur",
+  "Pengawasan Keuangan Negara/Daerah",
+  "Pengadaan Pengawasan dan Akuntabilitas Kinerja",
+  "Pengelolaan Hubungan Pemerintah",
+];
+
+const LAYANAN_PUBLIK = [
+  "Ekonomi",
+  "Pengelolaan Energi Baru",
+  "Pengelolaan Energi Terbarukan",
+  "Pengelolaan Informasi Publik",
+  "Pendataan Keluarga",
+  "Pengelolaan Pelayanan Kesehatan",
+  "Pengelolaan Kesehatan Masyarakat",
+  "Peningkatan Penempatan Tenaga Kerja",
+  "Pengawasan Koperasi",
+  "Pengelolaan Sampah",
+  "Perizinan dan Akreditasi",
+  "Stabilitas Pasokan dan Harga Pangan",
+  "Pengelolaan Kesehatan Masyarakat Bencana",
+  "Penyelenggaraan Penanggulangan Bencana",
+  "Peningkatan Pengolahan Hasil Komoditas Tanaman Perkebunan",
+  "Pengelolaan Standardisasi dan Penilaian Kesesuaian Komoditas Tanaman Perkebunan",
+  "Pengembangan Kualitas SDM Pertanian",
+  "Pengembangan Komoditas Tanaman Perkebunan",
+  "Pengembangan Komoditas Tanaman Perkebunan",
+];
+
+const DUMMY_EKOSISTEM = [
+  { bulan: "2025", layAdmPem: 10, layPublik: 13, target: 6,  capaian: 23, targetPct: 75,  capaianPct: 100 },
+  { bulan: "JAN",  layAdmPem: 9,  layPublik: 15, target: 1,  capaian: 1,  targetPct: 10,  capaianPct: 10  },
+  { bulan: "FEB",  layAdmPem: 9,  layPublik: 16, target: 1,  capaian: 4,  targetPct: 20,  capaianPct: 40  },
+  { bulan: "MAR",  layAdmPem: 9,  layPublik: 19, target: 2,  capaian: 8,  targetPct: 40,  capaianPct: 80  },
+];
+
+const DUMMY_APLIKASI = [
+  { bulan: "2025", total: 498, kabKota: 380, kementerian: 18, pemprovJabar: 55 },
+  { bulan: "JAN",  total: 472, kabKota: 390, kementerian: 21, pemprovJabar: 60 },
+  { bulan: "FEB",  total: 474, kabKota: 350, kementerian: 22, pemprovJabar: 62 },
+  { bulan: "MAR",  total: 476, kabKota: 350, kementerian: 23, pemprovJabar: 66 },
+];
+
+const C = {
+  primary: "#1d4ed8",
+  orange: "#f97316",
+  amber: "#f59e0b",
+  cyan: "#0891b2",
+  gray: "#94a3b8",
+};
+
+export default function DashboardIntegrasi() {
+  const router = useRouter();
+  const currentYear = new Date().getFullYear();
+
+  const [ekosistem, setEkosistem] = useState(DUMMY_EKOSISTEM);
+  const [aplikasi, setAplikasi] = useState(DUMMY_APLIKASI);
+  const [isDummy, setIsDummy] = useState(true);
+  const [expandedYears, setExpandedYears] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    const fetch = async () => {
+      try {
+        const data = await getReports(TEAM_BE_NAME);
+        if (data?.ekosistem) setEkosistem(data.ekosistem);
+        if (data?.aplikasi) setAplikasi(data.aplikasi);
+        setIsDummy(false);
+      } catch { setIsDummy(true); }
+    };
+    fetch();
+  }, []);
+
+  const historyYears = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
+  const toggle = (y: number) => setExpandedYears((p) => ({ ...p, [y]: !p[y] }));
+
+  const handleUnduh = async () => {
+    try {
+      const blob = await exportReport(TEAM_ROUTE, currentYear);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `APTIKA_Tools_${TEAM_LABEL}_${currentYear}.csv`;
+      a.click();
+    } catch { alert("Gagal mengunduh. Pastikan BE aktif."); }
+  };
+
+  // Style helpers
+  const S = {
+    page: { fontFamily: "'Plus Jakarta Sans', sans-serif", padding: "28px" } as React.CSSProperties,
+    card: { backgroundColor: "white", borderRadius: "14px", border: "1px solid #e2e8f0", padding: "20px 24px", marginBottom: "20px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" } as React.CSSProperties,
+    badge: { display: "block", backgroundColor: "#fbbf24", color: "#78350f", fontSize: "11px", fontWeight: "700", padding: "10px 14px", borderRadius: "6px", letterSpacing: "0.5px", marginBottom: "14px", textAlign: "center" as const } as React.CSSProperties,
+    chartTitle: { fontSize: "12px", fontWeight: "700", color: "#0f172a", textAlign: "center" as const, textTransform: "uppercase" as const, lineHeight: 1.6, marginBottom: "14px" } as React.CSSProperties,
+    table: { width: "100%", borderCollapse: "collapse" as const, fontSize: "12px" } as React.CSSProperties,
+    th: { backgroundColor: "#f8fafc", border: "1px solid #e2e8f0", padding: "7px 10px", fontWeight: "700", color: "#475569", textAlign: "center" as const, fontSize: "11px" } as React.CSSProperties,
+    thL: { backgroundColor: "#f8fafc", border: "1px solid #e2e8f0", padding: "7px 10px", fontWeight: "700", color: "#475569", textAlign: "left" as const, fontSize: "11px" } as React.CSSProperties,
+    td: { border: "1px solid #e2e8f0", padding: "7px 10px", textAlign: "center" as const, color: "#334155", fontSize: "11px" } as React.CSSProperties,
+    tdL: { border: "1px solid #e2e8f0", padding: "7px 10px", color: "#334155", fontSize: "11px" } as React.CSSProperties,
+    tdNo: { border: "1px solid #e2e8f0", padding: "7px 6px", textAlign: "center" as const, color: "#94a3b8", fontSize: "10px", width: "28px" } as React.CSSProperties,
+  };
+
+  const xAxis = { tick: { fontSize: 11, fill: "#64748b" }, axisLine: false as const, tickLine: false as const };
+  const yAxis = { tick: { fontSize: 11, fill: "#64748b" }, axisLine: false as const, tickLine: false as const };
+  const tip = { fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" };
+
+  const emptyCols = MONTHS.slice(ekosistem.length - 1);
+  const emptyColsAplikasi = MONTHS.slice(aplikasi.length - 1);
+
+  return (
+    <>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');`}</style>
+      <div style={S.page}>
+
+        {/* HEADER */}
+        <div style={{ fontSize: "20px", fontWeight: "800", color: "#0f172a", letterSpacing: "-0.4px" }}>{TEAM_LABEL}</div>
+        <div style={{ fontSize: "13px", color: "#94a3b8", marginTop: "4px", marginBottom: "24px" }}>APTIKA Tools · Dashboard Rekap Data · {currentYear}</div>
+
+        {/* ── DATA BULAN LALU: TABEL LAYANAN ── */}
+        <div style={S.card}>
+          <div style={{ fontSize: "13px", fontWeight: "700", color: "#0f172a", marginBottom: "12px" }}>Data Bulan Lalu</div>
+          <div style={S.badge}>EKOSISTEM LAYANAN TERINTEGRASI DAN INTEROPERABILITAS DATA MELALUI SPLP ({currentYear})</div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={S.table}>
+              <thead>
+                <tr>
+                  <th style={S.tdNo}>NO</th>
+                  <th style={S.thL}>LAYANAN ADMINISTRASI PEMERINTAHAN</th>
+                  <th style={S.tdNo}>No</th>
+                  <th style={S.thL}>LAYANAN PUBLIK</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: Math.max(LAYANAN_ADM.length, LAYANAN_PUBLIK.length) }).map((_, i) => (
+                  <tr key={i}>
+                    <td style={S.tdNo}>{i < LAYANAN_ADM.length ? i + 1 : ""}</td>
+                    <td style={S.tdL}>{LAYANAN_ADM[i] ?? ""}</td>
+                    <td style={S.tdNo}>{i < LAYANAN_PUBLIK.length ? i + 1 : ""}</td>
+                    <td style={S.tdL}>{LAYANAN_PUBLIK[i] ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* ── CHART 1: LAY ADM PEM vs LAY PUBLIK ── */}
+        <div style={S.card}>
+          <div style={S.chartTitle}>
+            REKAP EKOSISTEM LAYANAN<br />
+            HASIL INTEGRASI APLIKASI DAN INTEROPERABILITAS DATA MELALUI SPLP<br />
+            TAHUN {currentYear}
+          </div>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={ekosistem.map((d) => ({ bulan: d.bulan, "LAY. ADM PEM": d.layAdmPem, "LAY. PUBLIK": d.layPublik }))} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="bulan" {...xAxis} />
+              <YAxis {...yAxis} />
+              <Tooltip contentStyle={tip} />
+              <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="LAY. ADM PEM" fill={C.primary} radius={[4,4,0,0]} />
+              <Bar dataKey="LAY. PUBLIK" fill={C.orange} radius={[4,4,0,0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* ── CHART 2: TARGET vs CAPAIAN ── */}
+        <div style={S.card}>
+          <div style={S.chartTitle}>
+            REKAP EKOSISTEM LAYANAN<br />
+            HASIL INTEGRASI APLIKASI DAN INTEROPERABILITAS DATA MELALUI SPLP<br />
+            TAHUN {currentYear}
+          </div>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={ekosistem.map((d) => ({ bulan: d.bulan, TARGET: d.target, CAPAIAN: d.capaian }))} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="bulan" {...xAxis} />
+              <YAxis {...yAxis} />
+              <Tooltip contentStyle={tip} />
+              <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="TARGET" fill={C.primary} radius={[4,4,0,0]} />
+              <Bar dataKey="CAPAIAN" fill={C.orange} radius={[4,4,0,0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* ── CHART 3: PROSENTASE ── */}
+        <div style={S.card}>
+          <div style={S.chartTitle}>
+            PROSENTASE CAPAIAN KETERPADUAN LAYANAN<br />
+            DENGAN INTEGRASI APLIKASI DAN INTEROPERABILITAS DATA MELALUI SPLP<br />
+            TAHUN {currentYear}
+          </div>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={ekosistem.map((d) => ({ bulan: d.bulan, "TARGET %": d.targetPct, "CAPAIAN %": d.capaianPct }))} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="bulan" {...xAxis} />
+              <YAxis {...yAxis} tickFormatter={(v) => `${v}%`} />
+              <Tooltip contentStyle={tip} formatter={(v: any) => `${v}%`} />
+              <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="TARGET %" fill={C.primary} radius={[4,4,0,0]} />
+              <Bar dataKey="CAPAIAN %" fill={C.orange} radius={[4,4,0,0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* ── TABEL REKAP LENGKAP ── */}
+        <div style={S.card}>
+          <div style={S.badge}>JUMLAH EKOSISTEM LAYANAN</div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={S.table}>
+              <thead>
+                <tr>
+                  <th style={S.thL}></th>
+                  {ekosistem.map((d, i) => <th key={i} style={S.th}>{d.bulan}</th>)}
+                  {emptyCols.map((m) => <th key={m} style={S.th}>{m}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "LAY. ADM PEM", key: "layAdmPem" },
+                  { label: "LAY PUBLIK", key: "layPublik" },
+                ].map((row) => (
+                  <tr key={row.key}>
+                    <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
+                    {ekosistem.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}</td>)}
+                    {emptyCols.map((m) => <td key={m} style={S.td}></td>)}
+                  </tr>
+                ))}
+                <tr>
+                  <td colSpan={ekosistem.length + emptyCols.length + 1} style={{ ...S.td, backgroundColor: "#f0fdf4", fontWeight: "700", fontSize: "10px", color: "#166534", textAlign: "center" }}>
+                    TARGET DAN CAPAIAN KETERPADUAN LAYANAN MELALUI SPLP
+                  </td>
+                </tr>
+                {[
+                  { label: "TARGET", key: "target" },
+                  { label: "CAPAIAN", key: "capaian" },
+                ].map((row) => (
+                  <tr key={row.key}>
+                    <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
+                    {ekosistem.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}</td>)}
+                    {emptyCols.map((m) => <td key={m} style={S.td}></td>)}
+                  </tr>
+                ))}
+                <tr>
+                  <td colSpan={ekosistem.length + emptyCols.length + 1} style={{ ...S.td, backgroundColor: "#f0fdf4", fontWeight: "700", fontSize: "10px", color: "#166534", textAlign: "center" }}>
+                    TARGET DAN CAPAIAN KETERPADUAN LAYANAN MELALUI SPLP (%)
+                  </td>
+                </tr>
+                {[
+                  { label: "TARGET", key: "targetPct", pct: true },
+                  { label: "CAPAIAN", key: "capaianPct", pct: true },
+                ].map((row) => (
+                  <tr key={row.key}>
+                    <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
+                    {ekosistem.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}%</td>)}
+                    {emptyCols.map((m) => <td key={m} style={S.td}></td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "14px" }}>
+            <span style={{ fontSize: "12px", fontWeight: "600", color: "#475569" }}>Form Data Bulan Ini</span>
+            <span style={{ background: "#dcfce7", color: "#166534", fontSize: "11px", fontWeight: "700", padding: "3px 10px", borderRadius: "999px" }}>✓ Sudah Diisi</span>
+            <button onClick={() => router.push("/integrasiinteroperabilitas/edit")} style={{ background: "#fef3c7", color: "#92400e", fontSize: "11px", fontWeight: "700", padding: "3px 10px", borderRadius: "999px", border: "none", cursor: "pointer" }}>Edit</button>
+          </div>
+        </div>
+
+        {/* ── CHART 4 + TABEL: REKAP APLIKASI TERINTEGRASI ── */}
+        <div style={S.card}>
+          <div style={S.chartTitle}>
+            REKAP JUMLAH APLIKASI TERINTEGRASI PEMPROV JABAR,<br />
+            KABUPATEN/KOTA DAN KEMENTERIAN/LEMBAGA<br />
+            SD. TAHUN {currentYear}
+          </div>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={aplikasi.map((d) => ({ bulan: d.bulan, TOTAL: d.total, "KAB/KOTA": d.kabKota, KEMENTERIAN: d.kementerian, "PEMPROV JABAR": d.pemprovJabar }))} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="bulan" {...xAxis} />
+              <YAxis {...yAxis} />
+              <Tooltip contentStyle={tip} />
+              <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="TOTAL" fill={C.primary} radius={[4,4,0,0]} />
+              <Bar dataKey="KAB/KOTA" fill={C.orange} radius={[4,4,0,0]} />
+              <Bar dataKey="KEMENTERIAN" fill={C.amber} radius={[4,4,0,0]} />
+              <Bar dataKey="PEMPROV JABAR" fill={C.cyan} radius={[4,4,0,0]} />
+            </BarChart>
+          </ResponsiveContainer>
+
+          <div style={{ ...S.badge, marginTop: "16px" }}>REKAP JUMLAH APLIKASI TERINTEGRASI</div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={S.table}>
+              <thead>
+                <tr>
+                  <th style={S.thL}></th>
+                  {aplikasi.map((d, i) => <th key={i} style={S.th}>{d.bulan}</th>)}
+                  {emptyColsAplikasi.map((m) => <th key={m} style={S.th}>{m}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "TOTAL", key: "total" },
+                  { label: "KABUPATEN/KOTA", key: "kabKota" },
+                  { label: "KEMENTERIAN/LEMBAGA", key: "kementerian" },
+                  { label: "PEMPROV JABAR", key: "pemprovJabar" },
+                ].map((row) => (
+                  <tr key={row.key}>
+                    <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
+                    {aplikasi.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}</td>)}
+                    {emptyColsAplikasi.map((m) => <td key={m} style={S.td}></td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* ── TOMBOL AKSI ── */}
+        <div style={{ display: "flex", gap: "10px", marginBottom: "24px" }}>
+          <button onClick={handleUnduh} style={{ background: "#f1f5f9", color: "#475569", border: "1px solid #e2e8f0", padding: "9px 18px", borderRadius: "8px", fontSize: "13px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>↓ Unduh Data</button>
+          <button onClick={() => router.push("/integrasiinteroperabilitas/edit")} style={{ background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d", padding: "9px 18px", borderRadius: "8px", fontSize: "13px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>✎ Edit</button>
+          <button onClick={() => router.push("/integrasiinteroperabilitas/input")} style={{ background: "linear-gradient(135deg, #0f2540, #1d4ed8)", color: "white", border: "none", padding: "9px 18px", borderRadius: "8px", fontSize: "13px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>+ Isi Form Rekapitulasi</button>
+        </div>
+
+        {/* ── RIWAYAT DATA ── */}
+        <div style={S.card}>
+          <div style={{ fontSize: "13px", fontWeight: "700", color: "#0f172a", marginBottom: "16px" }}>Riwayat Data {TEAM_LABEL}</div>
+          {historyYears.map((year) => (
+            <div key={year} style={{ marginBottom: "10px" }}>
+              <button onClick={() => toggle(year)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: expandedYears[year] ? "#eff6ff" : "#f8fafc", border: "1px solid", borderColor: expandedYears[year] ? "#bfdbfe" : "#e2e8f0", borderRadius: expandedYears[year] ? "10px 10px 0 0" : "10px", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "13px", fontWeight: "600", color: expandedYears[year] ? "#1d4ed8" : "#334155" }}>
+                <span>{year}</span>
+                <span style={{ fontSize: "11px", color: "#94a3b8" }}>{expandedYears[year] ? "▲ Tutup" : "▼ Pilih bulan"}</span>
+              </button>
+              {expandedYears[year] && (
+                <div style={{ border: "1px solid #bfdbfe", borderTop: "none", borderRadius: "0 0 10px 10px", overflow: "hidden" }}>
+                  {MONTHS.map((m, i) => (
+                    <div key={m} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 14px", borderBottom: i < 11 ? "1px solid #f1f5f9" : "none", background: "white" }}>
+                      <span style={{ fontSize: "12px", color: "#475569", fontWeight: "500" }}>{m} {year}</span>
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        <button onClick={() => router.push(`/integrasiinteroperabilitas/history/${year}/${i + 1}`)} style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Lihat</button>
+                        <button onClick={() => router.push(`/integrasiinteroperabilitas/edit?year=${year}&month=${i + 1}`)} style={{ background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Edit</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+      </div>
+    </>
+  );
+}
