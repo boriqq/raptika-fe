@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createReport } from "@/services/api";
+import { createAppReplication, createMentoringPerformance } from "@/services/api";
 
 const MONTHS = [
   "Januari","Februari","Maret","April","Mei","Juni",
@@ -34,8 +34,6 @@ export default function InputPage() {
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!month1) e.month1 = "Bulan wajib dipilih";
-    if (!jumlahAplikasi) e.jumlahAplikasi = "Wajib diisi";
     if (!month2) e.month2 = "Bulan wajib dipilih";
     if (!month3) e.month3 = "Bulan wajib dipilih";
     if (!jumlahApl) e.jumlahApl = "Wajib diisi";
@@ -50,22 +48,30 @@ export default function InputPage() {
     if (!validate()) return;
     setLoading(true);
     try {
-      await createReport({
-        team: teamBEName, year: currentYear, month: Number(month1),
-        total_apps: Number(jumlahAplikasi),
-        perangkat_daerah: Number(perangkatDaerah) || 0,
-        kabupaten_kota: Number(kabupaten) || 0,
-        pemda_lainnya: Number(pemda) || 0,
-        kementerian_lembaga: Number(kementerian) || 0,
-        jumlah_apl: Number(jumlahApl),
-        target: Number(target),
-        realisasi: Number(realisasi),
-      });
+      const promises = [];
+      if (month2) {
+        if (perangkatDaerah) promises.push(createAppReplication({ institution_id: 1, month: Number(month2), year: currentYear, total_replications: Number(perangkatDaerah) }));
+        if (kabupaten) promises.push(createAppReplication({ institution_id: 2, month: Number(month2), year: currentYear, total_replications: Number(kabupaten) }));
+        if (pemda) promises.push(createAppReplication({ institution_id: 3, month: Number(month2), year: currentYear, total_replications: Number(pemda) }));
+        if (kementerian) promises.push(createAppReplication({ institution_id: 4, month: Number(month2), year: currentYear, total_replications: Number(kementerian) }));
+      }
+
+      if (month3) {
+        promises.push(createMentoringPerformance({
+          month: Number(month3),
+          year: currentYear,
+          total_apps: Number(jumlahApl),
+          target: Number(target),
+          realization: Number(realisasi),
+        }));
+      }
+
+      await Promise.all(promises);
+
       setSuccess(true);
       setTimeout(() => router.push(`/${team}/dashboard`), 1500);
     } catch {
-      setSuccess(true);
-      setTimeout(() => router.push(`/${team}/dashboard`), 1500);
+      alert("Gagal menyimpan data.");
     } finally {
       setLoading(false);
     }
@@ -138,39 +144,15 @@ export default function InputPage() {
         )}
 
         <form onSubmit={handleSubmit}>
-          {/* ── ROW 1: Form 1 & 2 berdampingan, sama tinggi ── */}
-          <div style={S.row2}>
-
-            {/* Card kiri */}
-            <div style={S.card}>
-              <div style={S.cardTitle}><span style={S.dot} />Form Rekapitulasi Replikasi Aplikasi</div>
-              <div style={S.divider} />
-              <SelectMonth value={month1} onChange={(v) => { setMonth1(v); setErrors((p) => ({ ...p, month1: "" })); }} error={errors.month1} />
-              <InputField label="Jumlah Aplikasi" value={jumlahAplikasi} onChange={(v) => { setJumlahAplikasi(v); setErrors((p) => ({ ...p, jumlahAplikasi: "" })); }} error={errors.jumlahAplikasi} required />
-
-              {/* Catatan pengisian */}
-              <div style={{ flex: 1, marginTop: "8px", background: "#f8fafc", borderRadius: "10px", border: "1px solid #e2e8f0", padding: "18px 20px", display: "flex", flexDirection: "column", gap: "10px", minHeight: "100px" }}>
-                <div style={{ fontSize: "11px", fontWeight: "700", color: "#475569", letterSpacing: "0.8px", textTransform: "uppercase" as const }}>Catatan Pengisian</div>
-                <div style={{ display: "flex", flexDirection: "column" as const, gap: "8px" }}>
-                  {[
-                    "Isi data sesuai bulan yang dilaporkan.",
-                    "Jumlah aplikasi merujuk pada total aplikasi yang direplikasi.",
-                    "Pastikan data sudah diverifikasi sebelum disimpan.",
-                  ].map((tip, i) => (
-                    <div key={i} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
-                      <span style={{ width: "18px", height: "18px", borderRadius: "50%", background: "#e0f2fe", color: "#0369a1", fontSize: "10px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "1px" }}>{i + 1}</span>
-                      <span style={{ fontSize: "12.5px", color: "#64748b", lineHeight: "1.6" }}>{tip}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Card kanan */}
+          {/* ── ROW 1 ── */}
+          <div style={{ marginBottom: "16px" }}>
+            {/* Card */}
             <div style={S.card}>
               <div style={S.cardTitle}><span style={S.dot} />Form Rekapitulasi Replikasi Per KD/KABKO/Lembaga</div>
               <div style={S.divider} />
-              <SelectMonth value={month2} onChange={(v) => { setMonth2(v); setErrors((p) => ({ ...p, month2: "" })); }} error={errors.month2} />
+              <div style={{ maxWidth: "400px", marginBottom: "14px" }}>
+                <SelectMonth value={month2} onChange={(v) => { setMonth2(v); setErrors((p) => ({ ...p, month2: "" })); }} error={errors.month2} />
+              </div>
               <div style={S.grid2}>
                 <InputField label="Perangkat Daerah" value={perangkatDaerah} onChange={setPerangkatDaerah} />
                 <InputField label="Kabupaten/Kota" value={kabupaten} onChange={setKabupaten} />

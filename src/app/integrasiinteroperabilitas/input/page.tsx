@@ -2,55 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createReport } from "@/services/api";
+import { createIntopMandateServiceSummary, createServiceCatalog, createIntegrationSummary } from "@/services/api";
 
 const MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
 const TEAM_LABEL = "Integrasi-Interoperabilitas";
 const TEAM_BE_NAME = "Integrasi Interoperabilitas";
 
-const DEFAULT_LAYANAN_ADM = [
-  "Penataan Sumber Daya Manusia Aparatur",
-  "Penyelenggaraan Kearsipan",
-  "Data dan Informasi Pemerintahan",
-  "Dukungan Organisasi/Tata Kelola Organisasi",
-  "Pengelolaan Penerimaan dan Pendapatan",
-  "Pengelolaan Kekayaan Negara/Daerah",
-  "Perencanaan dan Penganggaran APBN/APBD",
-  "Pengadaan Barang/Jasa Pemerintah",
-  "Pengelolaan Pengeluaran dan Belanja Daerah",
-];
-
-const DEFAULT_LAYANAN_PUBLIK = [
-  "Ekonomi",
-  "Pengelolaan Energi Baru",
-  "Pengelolaan Energi Terbarukan",
-  "Pengelolaan Informasi Publik",
-  "Pendataan Keluarga",
-  "Pengelolaan Pelayanan Kesehatan",
-  "Pengelolaan Kesehatan Masyarakat",
-  "Peningkatan Penempatan Tenaga Kerja",
-  "Pengawasan Koperasi",
-  "Pengelolaan Sampah",
-  "Perizinan dan Akreditasi",
-  "Stabilitas Pasokan dan Harga Pangan",
-  "Pengelolaan Kesehatan Masyarakat Bencana",
-  "Penyelenggaraan Penanggulangan Bencana",
-  "Peningkatan Pengolahan Hasil Komoditas Tanaman Perkebunan",
-  "Pengelolaan Standardisasi dan Penilaian Kesesuaian Komoditas Tanaman Perkebunan",
-  "Pengembangan Kualitas SDM Pertanian",
-  "Pengembangan Komoditas Tanaman Perkebunan",
-  "Pengembangan Komoditas Tanaman Perkebunan",
-];
-
 export default function InputPage() {
   const router = useRouter();
   const currentYear = new Date().getFullYear();
 
   // Form 1 — Ekosistem Layanan SPLP
-  const [monthSPLP, setMonthSPLP] = useState("");
-  const [layananAdm, setLayananAdm] = useState<string[]>(DEFAULT_LAYANAN_ADM);
-  const [layananPublik, setLayananPublik] = useState<string[]>(DEFAULT_LAYANAN_PUBLIK);
+  const [layananAdm, setLayananAdm] = useState<string[]>([]);
+  const [layananPublik, setLayananPublik] = useState<string[]>([]);
 
   // Form 2 — Jumlah Ekosistem Layanan
   const [monthEkosistem, setMonthEkosistem] = useState("");
@@ -58,12 +23,9 @@ export default function InputPage() {
   const [layPublik, setLayPublik] = useState("");
   const [targetKeterpaduan, setTargetKeterpaduan] = useState("");
   const [capaianKeterpaduan, setCapaianKeterpaduan] = useState("");
-  const [targetAplikasi, setTargetAplikasi] = useState("");
-  const [capaianAplikasi, setCapaianAplikasi] = useState("");
 
   // Form 3 — Rekap Aplikasi Terintegrasi
   const [monthAplikasi, setMonthAplikasi] = useState("");
-  const [total, setTotal] = useState("");
   const [kabKota, setKabKota] = useState("");
   const [kementerian, setKementerian] = useState("");
   const [pemprovJabar, setPemprovJabar] = useState("");
@@ -74,12 +36,10 @@ export default function InputPage() {
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!monthSPLP) e.monthSPLP = "Bulan wajib dipilih";
     if (!monthEkosistem) e.monthEkosistem = "Bulan wajib dipilih";
     if (!layAdmPem) e.layAdmPem = "Wajib diisi";
     if (!layPublik) e.layPublik = "Wajib diisi";
     if (!monthAplikasi) e.monthAplikasi = "Bulan wajib dipilih";
-    if (!total) e.total = "Wajib diisi";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -89,30 +49,41 @@ export default function InputPage() {
     if (!validate()) return;
     setLoading(true);
     try {
-      await createReport({
-        team: TEAM_BE_NAME,
-        year: currentYear,
-        month_splp: Number(monthSPLP),
-        layanan_adm: layananAdm,
-        layanan_publik: layananPublik,
-        month_ekosistem: Number(monthEkosistem),
-        lay_adm_pem: Number(layAdmPem),
-        lay_publik: Number(layPublik),
-        target_keterpaduan: Number(targetKeterpaduan) || 0,
-        capaian_keterpaduan: Number(capaianKeterpaduan) || 0,
-        target_aplikasi: Number(targetAplikasi) || 0,
-        capaian_aplikasi: Number(capaianAplikasi) || 0,
-        month_aplikasi: Number(monthAplikasi),
-        total: Number(total),
-        kab_kota: Number(kabKota) || 0,
-        kementerian_lembaga: Number(kementerian) || 0,
-        pemprov_jabar: Number(pemprovJabar) || 0,
+      const promises = [];
+
+      // Form 1: Mandate Service Summaries
+      layananAdm.filter(l => l.trim() !== "").forEach((l) => {
+        promises.push(createIntopMandateServiceSummary({ category: "administrasi", service_name: l, year: currentYear }));
       });
+      layananPublik.filter(l => l.trim() !== "").forEach((l) => {
+        promises.push(createIntopMandateServiceSummary({ category: "publik", service_name: l, year: currentYear }));
+      });
+
+      // Form 2: Service Catalogs
+      if (monthEkosistem) {
+        promises.push(createServiceCatalog({
+          month: Number(monthEkosistem),
+          year: currentYear,
+          adm_service_count: Number(layAdmPem),
+          public_service_count: Number(layPublik),
+          target_abs: Number(targetKeterpaduan) || 0,
+          achievement_abs: Number(capaianKeterpaduan) || 0,
+        }));
+      }
+
+      // Form 3: Integration Summaries
+      if (monthAplikasi) {
+        if (pemprovJabar) promises.push(createIntegrationSummary({ institution_id: 1, month: Number(monthAplikasi), year: currentYear, app_count: Number(pemprovJabar) }));
+        if (kabKota) promises.push(createIntegrationSummary({ institution_id: 2, month: Number(monthAplikasi), year: currentYear, app_count: Number(kabKota) }));
+        if (kementerian) promises.push(createIntegrationSummary({ institution_id: 4, month: Number(monthAplikasi), year: currentYear, app_count: Number(kementerian) }));
+      }
+
+      await Promise.all(promises);
+
       setSuccess(true);
       setTimeout(() => router.push("/integrasiinteroperabilitas/dashboard"), 1500);
     } catch {
-      setSuccess(true);
-      setTimeout(() => router.push("/integrasiinteroperabilitas/dashboard"), 1500);
+      alert("Gagal menyimpan data.");
     } finally {
       setLoading(false);
     }
@@ -190,12 +161,6 @@ export default function InputPage() {
           <div style={S.card}>
             <div style={S.cardTitle}><span style={S.dot} />Form Ekosistem Layanan dan Interoperabilitas Data Melalui SPLP ({currentYear})</div>
             <div style={S.divider} />
-
-            <SelectMonth
-              value={monthSPLP}
-              onChange={(v) => { setMonthSPLP(v); setErrors((p) => ({ ...p, monthSPLP: "" })); }}
-              error={errors.monthSPLP}
-            />
 
             <div style={S.row2}>
               {/* Layanan ADM */}
@@ -292,12 +257,6 @@ export default function InputPage() {
                 <NumberField label="Target" value={targetKeterpaduan} onChange={setTargetKeterpaduan} />
                 <NumberField label="Capaian" value={capaianKeterpaduan} onChange={setCapaianKeterpaduan} />
               </div>
-
-              <div style={S.sectionLabel}>Jumlah Aplikasi</div>
-              <div style={S.grid2}>
-                <NumberField label="Target" value={targetAplikasi} onChange={setTargetAplikasi} />
-                <NumberField label="Capaian" value={capaianAplikasi} onChange={setCapaianAplikasi} />
-              </div>
             </div>
 
             {/* Form Rekap Jumlah Aplikasi Terintegrasi */}
@@ -311,7 +270,6 @@ export default function InputPage() {
                 error={errors.monthAplikasi}
               />
 
-              <NumberField label="Total" value={total} onChange={(v) => { setTotal(v); setErrors((p) => ({ ...p, total: "" })); }} error={errors.total} required />
               <NumberField label="Kabupaten/Kota" value={kabKota} onChange={setKabKota} />
               <NumberField label="Kementerian/Lembaga" value={kementerian} onChange={setKementerian} />
               <NumberField label="PEMPROV JABAR" value={pemprovJabar} onChange={setPemprovJabar} />

@@ -1,45 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { 
+  getIntopMandateServiceSummaries, getServiceCatalogs, getIntegrationSummaries,
+  deleteIntopMandateServiceSummary, createIntopMandateServiceSummary,
+  updateServiceCatalog, updateIntegrationSummary 
+} from "@/services/api";
 
 const MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
 const TEAM_LABEL = "Integrasi-Interoperabilitas";
-
-const DEFAULT_LAYANAN_ADM = [
-  "Penataan Sumber Daya Manusia Aparatur",
-  "Penyelenggaraan Kearsipan",
-  "Data dan Informasi Pemerintahan",
-  "Dukungan Organisasi/Tata Kelola Organisasi",
-  "Pengelolaan Penerimaan dan Pendapatan",
-  "Pengelolaan Kekayaan Negara/Daerah",
-  "Perencanaan dan Penganggaran APBN/APBD",
-  "Pengadaan Barang/Jasa Pemerintah",
-  "Pengelolaan Pengeluaran dan Belanja Daerah",
-];
-
-const DEFAULT_LAYANAN_PUBLIK = [
-  "Ekonomi",
-  "Pengelolaan Energi Baru",
-  "Pengelolaan Energi Terbarukan",
-  "Pengelolaan Informasi Publik",
-  "Pendataan Keluarga",
-  "Pengelolaan Pelayanan Kesehatan",
-  "Pengelolaan Kesehatan Masyarakat",
-  "Peningkatan Penempatan Tenaga Kerja",
-  "Pengawasan Koperasi",
-  "Pengelolaan Sampah",
-  "Perizinan dan Akreditasi",
-  "Stabilitas Pasokan dan Harga Pangan",
-  "Pengelolaan Kesehatan Masyarakat Bencana",
-  "Penyelenggaraan Penanggulangan Bencana",
-  "Peningkatan Pengolahan Hasil Komoditas Tanaman Perkebunan",
-  "Pengelolaan Standardisasi dan Penilaian Kesesuaian Komoditas Tanaman Perkebunan",
-  "Pengembangan Kualitas SDM Pertanian",
-  "Pengembangan Komoditas Tanaman Perkebunan",
-  "Pengembangan Komoditas Tanaman Perkebunan",
-];
 
 export default function EditPage() {
   const router = useRouter();
@@ -48,16 +19,13 @@ export default function EditPage() {
   const editMonth = searchParams.get("month") || "";
   const currentYear = new Date().getFullYear();
 
-  const [monthSPLP, setMonthSPLP] = useState(editMonth);
-  const [layananAdm, setLayananAdm] = useState<string[]>(DEFAULT_LAYANAN_ADM);
-  const [layananPublik, setLayananPublik] = useState<string[]>(DEFAULT_LAYANAN_PUBLIK);
+  const [layananAdm, setLayananAdm] = useState<string[]>([]);
+  const [layananPublik, setLayananPublik] = useState<string[]>([]);
   const [monthEkosistem, setMonthEkosistem] = useState(editMonth);
   const [layAdmPem, setLayAdmPem] = useState("");
   const [layPublik, setLayPublik] = useState("");
   const [targetKeterpaduan, setTargetKeterpaduan] = useState("");
   const [capaianKeterpaduan, setCapaianKeterpaduan] = useState("");
-  const [targetAplikasi, setTargetAplikasi] = useState("");
-  const [capaianAplikasi, setCapaianAplikasi] = useState("");
   const [monthAplikasi, setMonthAplikasi] = useState(editMonth);
   const [total, setTotal] = useState("");
   const [kabKota, setKabKota] = useState("");
@@ -66,10 +34,70 @@ export default function EditPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [loadingData, setLoadingData] = useState(false);
+
+  const [mandateIds, setMandateIds] = useState<number[]>([]);
+  const [serviceCatalogId, setServiceCatalogId] = useState<number | null>(null);
+  const [integrationIds, setIntegrationIds] = useState<Record<number, number | null>>({ 1: null, 2: null, 4: null });
+
+  useEffect(() => {
+    const fetchExistingData = async () => {
+      setLoadingData(true);
+      try {
+        const [mandatesRes, catalogsRes, integrationsRes] = await Promise.all([
+          getIntopMandateServiceSummaries(Number(editYear)),
+          getServiceCatalogs(Number(editYear)),
+          getIntegrationSummaries(Number(editYear)),
+        ]);
+
+        if (mandatesRes?.data) {
+          const mData = mandatesRes.data || [];
+          setMandateIds(mData.map((x: any) => x.id));
+          const adm = mData.filter((x: any) => x.category === "administrasi").map((x: any) => x.service_name);
+          const pub = mData.filter((x: any) => x.category === "publik").map((x: any) => x.service_name);
+          if (adm.length > 0) setLayananAdm(adm);
+          if (pub.length > 0) setLayananPublik(pub);
+        }
+
+        if (monthEkosistem) {
+          const catData = (catalogsRes || []).find((x: any) => Number(x.month) === Number(monthEkosistem));
+          if (catData) {
+            setServiceCatalogId(catData.id);
+            setLayAdmPem(catData.adm_service_count);
+            setLayPublik(catData.public_service_count);
+            setTargetKeterpaduan(catData.target_abs);
+            setCapaianKeterpaduan(catData.achievement_abs);
+          }
+        }
+
+        if (monthAplikasi) {
+          const intData = (integrationsRes?.items || []).filter((x: any) => Number(x.month) === Number(monthAplikasi));
+          const newIntIds: Record<number, number | null> = { 1: null, 2: null, 4: null };
+          let t = 0;
+          intData.forEach((r: any) => {
+            const instId = Number(r.institution_id);
+            newIntIds[instId] = r.id;
+            const cnt = Number(r.app_count);
+            if (instId === 1) setPemprovJabar(cnt.toString());
+            if (instId === 2) setKabKota(cnt.toString());
+            if (instId === 4) setKementerian(cnt.toString());
+            t += cnt;
+          });
+          setIntegrationIds(newIntIds);
+          setTotal(t.toString());
+        }
+
+      } catch (err) {
+        console.error("Failed to load existing data", err);
+      } finally {
+        setLoadingData(false);
+      }
+    };
+    fetchExistingData();
+  }, [monthEkosistem, monthAplikasi, editYear]);
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!monthSPLP) e.monthSPLP = "Bulan wajib dipilih";
     if (!monthEkosistem) e.monthEkosistem = "Bulan wajib dipilih";
     if (!layAdmPem) e.layAdmPem = "Wajib diisi";
     if (!layPublik) e.layPublik = "Wajib diisi";
@@ -83,7 +111,38 @@ export default function EditPage() {
     if (!validate()) return;
     setLoading(true);
     try {
-      await new Promise((r) => setTimeout(r, 800));
+      const promises = [];
+
+      // Form 1: Delete all old mandates, create new ones
+      mandateIds.forEach((id) => promises.push(deleteIntopMandateServiceSummary(id)));
+      layananAdm.filter(l => l.trim() !== "").forEach((l) => {
+        promises.push(createIntopMandateServiceSummary({ category: "administrasi", service_name: l, year: currentYear }));
+      });
+      layananPublik.filter(l => l.trim() !== "").forEach((l) => {
+        promises.push(createIntopMandateServiceSummary({ category: "publik", service_name: l, year: currentYear }));
+      });
+
+      // Form 2: Update Catalog
+      if (monthEkosistem && serviceCatalogId) {
+        promises.push(updateServiceCatalog(serviceCatalogId, {
+          month: Number(monthEkosistem),
+          year: currentYear,
+          adm_service_count: Number(layAdmPem),
+          public_service_count: Number(layPublik),
+          target_abs: Number(targetKeterpaduan) || 0,
+          achievement_abs: Number(capaianKeterpaduan) || 0,
+        }));
+      }
+
+      // Form 3: Update Integration
+      if (monthAplikasi) {
+        if (pemprovJabar && integrationIds[1]) promises.push(updateIntegrationSummary(integrationIds[1], { institution_id: 1, month: Number(monthAplikasi), year: currentYear, app_count: Number(pemprovJabar) }));
+        if (kabKota && integrationIds[2]) promises.push(updateIntegrationSummary(integrationIds[2], { institution_id: 2, month: Number(monthAplikasi), year: currentYear, app_count: Number(kabKota) }));
+        if (kementerian && integrationIds[4]) promises.push(updateIntegrationSummary(integrationIds[4], { institution_id: 4, month: Number(monthAplikasi), year: currentYear, app_count: Number(kementerian) }));
+      }
+
+      await Promise.all(promises);
+
       setSuccess(true);
       setTimeout(() => router.push("/integrasiinteroperabilitas/dashboard"), 1500);
     } catch {
@@ -158,10 +217,9 @@ export default function EditPage() {
         )}
 
         {/* FORM 1: Edit Ekosistem Layanan SPLP */}
-        <div style={S.card}>
+        <div style={{ ...S.card, opacity: loadingData ? 0.6 : 1, pointerEvents: loadingData ? "none" : "auto" }}>
           <div style={S.cardTitle}><span style={S.dot} />Edit Ekosistem Layanan dan Interoperabilitas Data Melalui SPLP ({currentYear})</div>
           <div style={S.divider} />
-          <SelectMonth value={monthSPLP} onChange={(v) => { setMonthSPLP(v); setErrors((p) => ({ ...p, monthSPLP: "" })); }} error={errors.monthSPLP} />
           <div style={S.row2}>
             <div>
               <div style={S.sectionLabel}>Layanan Administrasi Pemerintahan</div>
@@ -191,7 +249,7 @@ export default function EditPage() {
         </div>
 
         {/* FORM 2 & 3: 2 kolom */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "16px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "16px", opacity: loadingData ? 0.6 : 1, pointerEvents: loadingData ? "none" : "auto" }}>
 
           {/* Edit Jumlah Ekosistem */}
           <div style={S.card}>
@@ -206,11 +264,6 @@ export default function EditPage() {
             <div style={S.grid2}>
               <NumberField label="Target" value={targetKeterpaduan} onChange={setTargetKeterpaduan} />
               <NumberField label="Capaian" value={capaianKeterpaduan} onChange={setCapaianKeterpaduan} />
-            </div>
-            <div style={S.sectionLabel}>Jumlah Aplikasi</div>
-            <div style={S.grid2}>
-              <NumberField label="Target" value={targetAplikasi} onChange={setTargetAplikasi} />
-              <NumberField label="Capaian" value={capaianAplikasi} onChange={setCapaianAplikasi} />
             </div>
           </div>
 

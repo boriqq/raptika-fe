@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { login } from "@/services/api";
 
 function AptikaLogo({ size = 44 }: { size?: number }) {
   return (
@@ -56,15 +57,19 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 700));
-    if (email === "admin@aptika.com" && password === "admin123") {
-      localStorage.setItem("token", "dummy-token-aptika");
-      localStorage.setItem("user", JSON.stringify({ name: "Admin APTIKA Tools" }));
+
+    try {
+      const data = await login(email, password);
+      // Mendukung format token umum dari Laravel Sanctum (access_token atau token)
+      const token = data.token || data.access_token || data?.data?.token || data?.data?.access_token || "dummy-token-aptika";
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(data.user || data?.data?.user || { name: "User APTIKA Tools" }));
       router.push("/rekayasaaplikasi/dashboard");
-    } else {
-      setError("Email atau password salah.");
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Email atau password salah.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
@@ -237,7 +242,7 @@ export default function LoginPage() {
 
             <form onSubmit={handleLogin}>
               <div className="input-group">
-                <label className="input-label">Username</label>
+                <label className="input-label">Email</label>
                 <div className="input-wrap">
                   <span className="input-icon"><UserIcon /></span>
                   <input

@@ -6,25 +6,9 @@
     BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
     CartesianGrid, Legend,
   } from "recharts";
-  import { getReports, exportReport } from "@/services/api";
+  import { getAppReplicationsSummary, getAppReplications, getMentoringPerformances, exportReport } from "@/services/api";
 
   const MONTHS = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGS","SEP","OKT","NOV","DES"];
-
-  const DUMMY_MONTHLY = [
-    { month: 1, total: 13 },
-    { month: 2, total: 5 },
-    { month: 3, total: 0 },
-  ];
-  const DUMMY_REKAP = [
-    { month: "Jan", aplikasi: 334, profil: 334, repository: 330 },
-    { month: "Feb", aplikasi: 333, profil: 333, repository: 332 },
-    { month: "Mar", aplikasi: 334, profil: 334, repository: 330 },
-  ];
-  const DUMMY_PROGRESS = [
-    { month: "Jan", jumlah: 36, target: 1, realisasi: 1 },
-    { month: "Feb", jumlah: 33, target: 1, realisasi: 0 },
-    { month: "Mar", jumlah: 31, target: 4, realisasi: 11 },
-  ];
 
   const CHART_COLORS = {
     primary: "#1d4ed8",
@@ -45,45 +29,96 @@
     const [monthly, setMonthly] = useState<any[]>([]);
     const [rekap, setRekap] = useState<any[]>([]);
     const [progress, setProgress] = useState<any[]>([]);
+    const [summaryYear, setSummaryYear] = useState(currentYear);
+    const [loadingSummary, setLoadingSummary] = useState(true);
     const [loading, setLoading] = useState(true);
     const [isDummy, setIsDummy] = useState(false);
     const [expandedYears, setExpandedYears] = useState<Record<number, boolean>>({});
 
     useEffect(() => {
+      const fetchSummary = async () => {
+        setLoadingSummary(true);
+        try {
+          const summaryRes = await getAppReplicationsSummary(summaryYear);
+          const summaryMonths = summaryRes?.data?.[0]?.months || [];
+          const formattedMonthly = MONTHS.map((m, i) => {
+            const found = summaryMonths.find((x: any) => Number(x.month) === i + 1);
+            return { month: i + 1, total: found ? Number(found.total) : 0 };
+          });
+          setMonthly(formattedMonthly);
+        } catch {
+          const emptyMonthly = MONTHS.map((m, i) => ({ month: i + 1, total: 0 }));
+          setMonthly(emptyMonthly);
+        } finally {
+          setLoadingSummary(false);
+        }
+      };
+      fetchSummary();
+    }, [summaryYear]);
+
+    useEffect(() => {
       const fetchData = async () => {
         setLoading(true);
         try {
-          const data = await getReports(teamBEName);
-          setMonthly(data?.monthly || []);
-          setRekap(data?.rekap || []);
-          setProgress(data?.progress || []);
+          const repsRes = await getAppReplications(currentYear);
+          const mentorsRes = await getMentoringPerformances(currentYear);
+
+          const repsData = repsRes?.data || [];
+          const formattedRekap = MONTHS.map((m, i) => {
+            const mData = repsData.filter((x: any) => Number(x.month) === i + 1);
+            const getVal = (instId: number) => {
+               const item = mData.find((x: any) => Number(x.institution_id) === instId);
+               return item ? Number(item.total_replications) : 0;
+            };
+            return {
+               month: m,
+               perangkatDaerah: getVal(1),
+               kabupatenKota: getVal(2),
+               pemdaLainnya: getVal(3),
+               klLainnya: getVal(4),
+            };
+          });
+          setRekap(formattedRekap);
+
+          const mentorsData = mentorsRes?.items || [];
+          const formattedProgress = MONTHS.map((m, i) => {
+             const found = mentorsData.find((x: any) => Number(x.month) === i + 1);
+             return {
+                month: m,
+                jumlah: found ? Number(found.total_apps) : 0,
+                target: found ? Number(found.target) : 0,
+                realisasi: found ? Number(found.realization) : 0,
+             };
+          });
+          setProgress(formattedProgress);
           setIsDummy(false);
         } catch {
-          setMonthly(DUMMY_MONTHLY);
-          setRekap(DUMMY_REKAP);
-          setProgress(DUMMY_PROGRESS);
-          setIsDummy(true);
+          const emptyRekap = MONTHS.map(m => ({ month: m, perangkatDaerah: 0, kabupatenKota: 0, pemdaLainnya: 0, klLainnya: 0 }));
+          const emptyProgress = MONTHS.map(m => ({ month: m, jumlah: 0, target: 0, realisasi: 0 }));
+          setRekap(emptyRekap);
+          setProgress(emptyProgress);
+          setIsDummy(false);
         } finally {
           setLoading(false);
         }
       };
       fetchData();
-    }, [teamBEName]);
+    }, [currentYear]);
 
-    const prevMonthShort = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Ags","Sep","Okt","Nov","Des"][currentMonth - 1] ?? "Jan";
+    const prevMonthShort = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Ags","Sep","Okt","Nov","Des"][currentMonth === 0 ? 11 : currentMonth - 1];
     const prevRekap = rekap.find((r) => r.month?.toLowerCase() === prevMonthShort.toLowerCase()) || rekap[rekap.length - 1];
     const prevProgress = progress.find((p) => p.month?.toLowerCase() === prevMonthShort.toLowerCase()) || progress[progress.length - 1];
 
     const bulanLaluData = [
       { name: "Jumlah APL", value: prevProgress?.jumlah ?? 0 },
-      { name: "Aplikasi", value: prevRekap?.aplikasi ?? 0 },
-      { name: "Profil", value: prevRekap?.profil ?? 0 },
-      { name: "Repository", value: prevRekap?.repository ?? 0 },
+      { name: "Provinsi", value: prevRekap?.perangkatDaerah ?? 0 },
+      { name: "Kab/Kota", value: prevRekap?.kabupatenKota ?? 0 },
+      { name: "K/L/Lainnya", value: prevRekap?.klLainnya ?? 0 },
     ];
 
     const rekapAplikasiRow = MONTHS.map((_, i) => {
       const found = monthly.find((d) => Number(d.month) === i + 1);
-      return found?.total ?? "";
+      return found?.total ?? 0;
     });
 
     const rekapAplikasiChartData = MONTHS.map((m, i) => {
@@ -98,7 +133,7 @@
       Realisasi: p.realisasi ?? 0,
     }));
 
-    const historyYears = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
+    const historyYears = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3, currentYear - 4, currentYear - 5];
     const toggleYear = (year: number) => setExpandedYears((prev) => ({ ...prev, [year]: !prev[year] }));
 
     const handleUnduh = async () => {
@@ -145,7 +180,7 @@
             <div style={S.pageSub}>APTIKA Tools · Dashboard Rekap Data · {currentYear}</div>
           </div>
 
-          {/* DATA BULAN LALU */}
+          {/* DATA BULAN LALU
           <div style={S.card}>
             <div style={{ fontSize: "13px", fontWeight: "700", color: "#0f172a", marginBottom: "16px" }}>
               Data Bulan Lalu
@@ -164,12 +199,26 @@
                 </BarChart>
               </ResponsiveContainer>
             )}
-          </div>
+          </div> */}
 
           {/* REKAP APLIKASI */}
           <div style={S.card}>
-            <div style={S.sectionBadge}>REKAP APLIKASI</div>
-            <div style={{ overflowX: "auto", marginBottom: "16px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
+              <div style={{ ...S.sectionBadge, marginBottom: 0 }}>REKAP APLIKASI</div>
+              <select
+                value={summaryYear}
+                onChange={(e) => setSummaryYear(Number(e.target.value))}
+                style={{ background: "#f8fafc", border: "1px solid #e2e8f0", padding: "6px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: "600", color: "#475569", outline: "none", cursor: "pointer" }}
+              >
+                {historyYears.map(y => <option key={y} value={y}>Tahun {y}</option>)}
+              </select>
+            </div>
+            
+            {loadingSummary ? (
+              <div style={{ height: 200, display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "13px" }}>Memuat data rekap...</div>
+            ) : (
+              <>
+                <div style={{ overflowX: "auto", marginBottom: "16px" }}>
               <table style={S.table}>
                 <thead>
                   <tr>
@@ -179,7 +228,7 @@
                 </thead>
                 <tbody>
                   <tr>
-                    <td style={S.tdLeft}>{currentYear}</td>
+                    <td style={S.tdLeft}>{summaryYear}</td>
                     {rekapAplikasiRow.map((val, i) => <td key={i} style={S.td}>{val}</td>)}
                   </tr>
                 </tbody>
@@ -194,6 +243,8 @@
                 <Bar dataKey="Aplikasi" fill={CHART_COLORS.primary} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+              </>
+            )}
           </div>
 
           {/* REKAP PER INSTANSI */}
@@ -209,9 +260,10 @@
                 </thead>
                 <tbody>
                   {[
-                    { label: "Aplikasi", key: "aplikasi" },
-                    { label: "Profil", key: "profil" },
-                    { label: "Repository", key: "repository" },
+                    { label: "Pemerintah Provinsi", key: "perangkatDaerah" },
+                    { label: "Pemerintah Kabupaten/Kota", key: "kabupatenKota" },
+                    { label: "Pemda Lainnya", key: "pemdaLainnya" },
+                    { label: "K/L/LAINNYA", key: "klLainnya" },
                   ].map((row) => (
                     <tr key={row.key}>
                       <td style={S.tdLeft}>{row.label}</td>
@@ -222,15 +274,16 @@
               </table>
             </div>
             <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={rekap.map((r) => ({ month: r.month, Aplikasi: r.aplikasi ?? 0, Profil: r.profil ?? 0, Repository: r.repository ?? 0 }))} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+              <BarChart data={rekap} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                 <XAxis dataKey="month" {...xAxisProps} />
                 <YAxis {...yAxisProps} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="Aplikasi" fill={CHART_COLORS.primary} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Profil" fill={CHART_COLORS.cyan} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Repository" fill={CHART_COLORS.gray} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="perangkatDaerah" name="Pemerintah Provinsi" fill={CHART_COLORS.primary} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="kabupatenKota" name="Pemerintah Kab/Kota" fill={CHART_COLORS.cyan} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="pemdaLainnya" name="Pemda Lainnya" fill={CHART_COLORS.amber} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="klLainnya" name="K/L/LAINNYA" fill={CHART_COLORS.gray} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -134,14 +134,13 @@ export default function Sidebar() {
 
         {/* TEAMS */}
         <div className="sidebar-section">
-          <div className="sidebar-section-label">Tim</div>
+          <div className="sidebar-section-label">Service</div>
           {TEAMS.map((team) => (
             <button
               key={team.key}
               className={`sidebar-item ${activeTeam === team.key ? "active" : ""}`}
               onClick={() => handleTeamClick(team.key)}
             >
-              <span className="sidebar-item-dot" />
               {team.name}
             </button>
           ))}

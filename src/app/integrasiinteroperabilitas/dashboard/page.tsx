@@ -6,7 +6,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   CartesianGrid, Legend,
 } from "recharts";
-import { getReports, exportReport } from "@/services/api";
+import { getIntopMandateServiceSummaries, getServiceCatalogs, getIntegrationSummaries, exportReport } from "@/services/api";
 
 const MONTHS = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGS","SEP","OKT","NOV","DES"];
 
@@ -14,58 +14,6 @@ const TEAM_LABEL = "Integrasi-Interoperabilitas";
 const TEAM_BE_NAME = "Integrasi Interoperabilitas";
 const TEAM_ROUTE = "integrasiinteroperabilitas";
 
-const LAYANAN_ADM = [
-  "Penataan Sumber Daya Manusia Aparatur",
-  "Penyelenggaraan Kearsipan",
-  "Data dan Informasi Pemerintahan",
-  "Dukungan Organisasi/Tata Kelola Organisasi",
-  "Pengelolaan Penerimaan dan Pendapatan",
-  "Pengelolaan Kekayaan Negara/Daerah",
-  "Perencanaan dan Penganggaran APBN/APBD",
-  "Pengadaan Barang/Jasa Pemerintah",
-  "Pengelolaan Pengeluaran dan Belanja Daerah",
-  "Pengelolaan Aset",
-  "Pengelolaan SDM Aparatur",
-  "Pengawasan Keuangan Negara/Daerah",
-  "Pengadaan Pengawasan dan Akuntabilitas Kinerja",
-  "Pengelolaan Hubungan Pemerintah",
-];
-
-const LAYANAN_PUBLIK = [
-  "Ekonomi",
-  "Pengelolaan Energi Baru",
-  "Pengelolaan Energi Terbarukan",
-  "Pengelolaan Informasi Publik",
-  "Pendataan Keluarga",
-  "Pengelolaan Pelayanan Kesehatan",
-  "Pengelolaan Kesehatan Masyarakat",
-  "Peningkatan Penempatan Tenaga Kerja",
-  "Pengawasan Koperasi",
-  "Pengelolaan Sampah",
-  "Perizinan dan Akreditasi",
-  "Stabilitas Pasokan dan Harga Pangan",
-  "Pengelolaan Kesehatan Masyarakat Bencana",
-  "Penyelenggaraan Penanggulangan Bencana",
-  "Peningkatan Pengolahan Hasil Komoditas Tanaman Perkebunan",
-  "Pengelolaan Standardisasi dan Penilaian Kesesuaian Komoditas Tanaman Perkebunan",
-  "Pengembangan Kualitas SDM Pertanian",
-  "Pengembangan Komoditas Tanaman Perkebunan",
-  "Pengembangan Komoditas Tanaman Perkebunan",
-];
-
-const DUMMY_EKOSISTEM = [
-  { bulan: "2025", layAdmPem: 10, layPublik: 13, target: 6,  capaian: 23, targetPct: 75,  capaianPct: 100 },
-  { bulan: "JAN",  layAdmPem: 9,  layPublik: 15, target: 1,  capaian: 1,  targetPct: 10,  capaianPct: 10  },
-  { bulan: "FEB",  layAdmPem: 9,  layPublik: 16, target: 1,  capaian: 4,  targetPct: 20,  capaianPct: 40  },
-  { bulan: "MAR",  layAdmPem: 9,  layPublik: 19, target: 2,  capaian: 8,  targetPct: 40,  capaianPct: 80  },
-];
-
-const DUMMY_APLIKASI = [
-  { bulan: "2025", total: 498, kabKota: 380, kementerian: 18, pemprovJabar: 55 },
-  { bulan: "JAN",  total: 472, kabKota: 390, kementerian: 21, pemprovJabar: 60 },
-  { bulan: "FEB",  total: 474, kabKota: 350, kementerian: 22, pemprovJabar: 62 },
-  { bulan: "MAR",  total: 476, kabKota: 350, kementerian: 23, pemprovJabar: 66 },
-];
 
 const C = {
   primary: "#1d4ed8",
@@ -79,22 +27,81 @@ export default function DashboardIntegrasi() {
   const router = useRouter();
   const currentYear = new Date().getFullYear();
 
-  const [ekosistem, setEkosistem] = useState(DUMMY_EKOSISTEM);
-  const [aplikasi, setAplikasi] = useState(DUMMY_APLIKASI);
-  const [isDummy, setIsDummy] = useState(true);
+  const [ekosistem, setEkosistem] = useState<any[]>([]);
+  const [aplikasi, setAplikasi] = useState<any[]>([]);
+  const [layananAdm, setLayananAdm] = useState<string[]>([]);
+  const [layananPublik, setLayananPublik] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
   const [expandedYears, setExpandedYears] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
-    const fetch = async () => {
+    const fetchData = async () => {
+      setLoading(true);
       try {
-        const data = await getReports(TEAM_BE_NAME);
-        if (data?.ekosistem) setEkosistem(data.ekosistem);
-        if (data?.aplikasi) setAplikasi(data.aplikasi);
-        setIsDummy(false);
-      } catch { setIsDummy(true); }
+        const [mandatesRes, catalogsRes, integrationsRes] = await Promise.all([
+          getIntopMandateServiceSummaries(currentYear),
+          getServiceCatalogs(currentYear),
+          getIntegrationSummaries(currentYear),
+        ]);
+
+        // Form 1: Mandate Services (Data Tahun Ini table)
+        const mandateData = mandatesRes?.data || [];
+        setLayananAdm(mandateData.filter((x: any) => x.category === "administrasi").map((x: any) => x.service_name));
+        setLayananPublik(mandateData.filter((x: any) => x.category === "publik").map((x: any) => x.service_name));
+
+        // Form 2: Service Catalogs (Ekosistem Layanan charts/tables)
+        const catalogData = catalogsRes || [];
+        const formattedEkosistem = MONTHS.map((m, i) => {
+          const found = catalogData.find((x: any) => Number(x.month) === i + 1);
+          return {
+            bulan: m,
+            layAdmPem: found ? Number(found.adm_service_count) : 0,
+            layPublik: found ? Number(found.public_service_count) : 0,
+            target: found ? Number(found.target_abs) : 0,
+            capaian: found ? Number(found.achievement_abs) : 0,
+            targetPct: found ? Number(found.target_percentage) : 0,
+            capaianPct: found ? Number(found.achievement_percentage) : 0,
+          };
+        });
+        setEkosistem(formattedEkosistem);
+
+        // Form 3: Integration Summaries (Rekap Jumlah Aplikasi)
+        const integrationData = integrationsRes?.items || [];
+        const formattedAplikasi = MONTHS.map((m, i) => {
+          const mData = integrationData.filter((x: any) => Number(x.month) === i + 1);
+          const getVal = (instId: number) => {
+             const item = mData.find((x: any) => Number(x.institution_id) === instId);
+             return item ? Number(item.app_count) : 0;
+          };
+          const kabKota = getVal(2);
+          const kementerian = getVal(4);
+          const pemprovJabar = getVal(1);
+          // total can be sum or from API if there's a specific logic. Let's assume sum or if there's an endpoint for total
+          const total = kabKota + kementerian + pemprovJabar + getVal(3);
+          return {
+            bulan: m,
+            total,
+            kabKota,
+            kementerian,
+            pemprovJabar,
+          };
+        });
+        setAplikasi(formattedAplikasi);
+
+      } catch {
+        // Fallbacks
+        const emptyEko = MONTHS.map((m) => ({ bulan: m, layAdmPem: 0, layPublik: 0, target: 0, capaian: 0, targetPct: 0, capaianPct: 0 }));
+        const emptyApp = MONTHS.map((m) => ({ bulan: m, total: 0, kabKota: 0, kementerian: 0, pemprovJabar: 0 }));
+        setEkosistem(emptyEko);
+        setAplikasi(emptyApp);
+        setLayananAdm([]);
+        setLayananPublik([]);
+      } finally {
+        setLoading(false);
+      }
     };
-    fetch();
-  }, []);
+    fetchData();
+  }, [currentYear]);
 
   const historyYears = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3];
   const toggle = (y: number) => setExpandedYears((p) => ({ ...p, [y]: !p[y] }));
@@ -140,9 +147,9 @@ export default function DashboardIntegrasi() {
         <div style={{ fontSize: "20px", fontWeight: "800", color: "#0f172a", letterSpacing: "-0.4px" }}>{TEAM_LABEL}</div>
         <div style={{ fontSize: "13px", color: "#94a3b8", marginTop: "4px", marginBottom: "24px" }}>APTIKA Tools · Dashboard Rekap Data · {currentYear}</div>
 
-        {/* ── DATA BULAN LALU: TABEL LAYANAN ── */}
+        {/* ── DATA TAHUN INI: TABEL LAYANAN ── */}
         <div style={S.card}>
-          <div style={{ fontSize: "13px", fontWeight: "700", color: "#0f172a", marginBottom: "12px" }}>Data Bulan Lalu</div>
+          <div style={{ fontSize: "13px", fontWeight: "700", color: "#0f172a", marginBottom: "12px" }}>Data Tahun Ini</div>
           <div style={S.badge}>EKOSISTEM LAYANAN TERINTEGRASI DAN INTEROPERABILITAS DATA MELALUI SPLP ({currentYear})</div>
           <div style={{ overflowX: "auto" }}>
             <table style={S.table}>
@@ -155,14 +162,18 @@ export default function DashboardIntegrasi() {
                 </tr>
               </thead>
               <tbody>
-                {Array.from({ length: Math.max(LAYANAN_ADM.length, LAYANAN_PUBLIK.length) }).map((_, i) => (
-                  <tr key={i}>
-                    <td style={S.tdNo}>{i < LAYANAN_ADM.length ? i + 1 : ""}</td>
-                    <td style={S.tdL}>{LAYANAN_ADM[i] ?? ""}</td>
-                    <td style={S.tdNo}>{i < LAYANAN_PUBLIK.length ? i + 1 : ""}</td>
-                    <td style={S.tdL}>{LAYANAN_PUBLIK[i] ?? ""}</td>
-                  </tr>
-                ))}
+                {loading ? (
+                  <tr><td colSpan={4} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>Memuat data...</td></tr>
+                ) : (
+                  Array.from({ length: Math.max(layananAdm.length, layananPublik.length) || 1 }).map((_, i) => (
+                    <tr key={i}>
+                      <td style={S.tdNo}>{i < layananAdm.length ? i + 1 : ""}</td>
+                      <td style={S.tdL}>{layananAdm[i] ?? ""}</td>
+                      <td style={S.tdNo}>{i < layananPublik.length ? i + 1 : ""}</td>
+                      <td style={S.tdL}>{layananPublik[i] ?? ""}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -237,7 +248,6 @@ export default function DashboardIntegrasi() {
                 <tr>
                   <th style={S.thL}></th>
                   {ekosistem.map((d, i) => <th key={i} style={S.th}>{d.bulan}</th>)}
-                  {emptyCols.map((m) => <th key={m} style={S.th}>{m}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -248,11 +258,10 @@ export default function DashboardIntegrasi() {
                   <tr key={row.key}>
                     <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
                     {ekosistem.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}</td>)}
-                    {emptyCols.map((m) => <td key={m} style={S.td}></td>)}
                   </tr>
                 ))}
                 <tr>
-                  <td colSpan={ekosistem.length + emptyCols.length + 1} style={{ ...S.td, backgroundColor: "#f0fdf4", fontWeight: "700", fontSize: "10px", color: "#166534", textAlign: "center" }}>
+                  <td colSpan={ekosistem.length + 1} style={{ ...S.td, backgroundColor: "#f0fdf4", fontWeight: "700", fontSize: "10px", color: "#166534", textAlign: "center" }}>
                     TARGET DAN CAPAIAN KETERPADUAN LAYANAN MELALUI SPLP
                   </td>
                 </tr>
@@ -263,11 +272,10 @@ export default function DashboardIntegrasi() {
                   <tr key={row.key}>
                     <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
                     {ekosistem.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}</td>)}
-                    {emptyCols.map((m) => <td key={m} style={S.td}></td>)}
                   </tr>
                 ))}
                 <tr>
-                  <td colSpan={ekosistem.length + emptyCols.length + 1} style={{ ...S.td, backgroundColor: "#f0fdf4", fontWeight: "700", fontSize: "10px", color: "#166534", textAlign: "center" }}>
+                  <td colSpan={ekosistem.length + 1} style={{ ...S.td, backgroundColor: "#f0fdf4", fontWeight: "700", fontSize: "10px", color: "#166534", textAlign: "center" }}>
                     TARGET DAN CAPAIAN KETERPADUAN LAYANAN MELALUI SPLP (%)
                   </td>
                 </tr>
@@ -278,7 +286,6 @@ export default function DashboardIntegrasi() {
                   <tr key={row.key}>
                     <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
                     {ekosistem.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}%</td>)}
-                    {emptyCols.map((m) => <td key={m} style={S.td}></td>)}
                   </tr>
                 ))}
               </tbody>
@@ -320,7 +327,6 @@ export default function DashboardIntegrasi() {
                 <tr>
                   <th style={S.thL}></th>
                   {aplikasi.map((d, i) => <th key={i} style={S.th}>{d.bulan}</th>)}
-                  {emptyColsAplikasi.map((m) => <th key={m} style={S.th}>{m}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -333,7 +339,6 @@ export default function DashboardIntegrasi() {
                   <tr key={row.key}>
                     <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
                     {aplikasi.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}</td>)}
-                    {emptyColsAplikasi.map((m) => <td key={m} style={S.td}></td>)}
                   </tr>
                 ))}
               </tbody>

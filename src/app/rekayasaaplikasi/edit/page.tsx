@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { updateAppReplication, updateMentoringPerformance, getAppReplications, getMentoringPerformances } from "@/services/api";
 
 const MONTHS = [
   "Januari","Februari","Maret","April","Mei","Juni",
@@ -10,14 +11,21 @@ const MONTHS = [
 
 export default function EditPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const team = "rekayasaaplikasi";
   const teamLabel = "Rekayasa Aplikasi";
 
-  const [month1, setMonth1] = useState("");
-  const [month2, setMonth2] = useState("");
-  const [month3, setMonth3] = useState("");
+  const initialMonth = searchParams?.get("month") || "";
+  const initialYear = searchParams?.get("year") ? Number(searchParams.get("year")) : new Date().getFullYear();
+
+  const [month2, setMonth2] = useState(initialMonth);
+  const [month3, setMonth3] = useState(initialMonth);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [loadingData, setLoadingData] = useState(false);
+
+  const [repsIds, setRepsIds] = useState<Record<number, number | null>>({ 1: null, 2: null, 3: null, 4: null });
+  const [mentorId, setMentorId] = useState<number | null>(null);
 
   const [form, setForm] = useState({
     jumlah_aplikasi: "",
@@ -37,12 +45,57 @@ export default function EditPage() {
     setErrors((prev) => ({ ...prev, [key]: "" }));
   };
 
+  useEffect(() => {
+    const fetchExistingData = async () => {
+      setLoadingData(true);
+      try {
+        const repsRes = await getAppReplications(initialYear);
+        const mentorsRes = await getMentoringPerformances(initialYear);
+
+        const repsData = repsRes?.data || [];
+        const mentorsData = mentorsRes?.items || [];
+
+        const newForm = { ...form };
+        const newRepsIds: Record<number, number | null> = { 1: null, 2: null, 3: null, 4: null };
+        let newMentorId = null;
+
+        if (month2) {
+          const m2Reps = repsData.filter((x: any) => Number(x.month) === Number(month2));
+          m2Reps.forEach((r: any) => {
+            newRepsIds[Number(r.institution_id)] = r.id;
+            if (Number(r.institution_id) === 1) newForm.perangkat_daerah = r.total_replications;
+            if (Number(r.institution_id) === 2) newForm.kabupaten = r.total_replications;
+            if (Number(r.institution_id) === 3) newForm.pemda = r.total_replications;
+            if (Number(r.institution_id) === 4) newForm.kementerian = r.total_replications;
+          });
+        }
+
+        if (month3) {
+          const m3Mentor = mentorsData.find((x: any) => Number(x.month) === Number(month3));
+          if (m3Mentor) {
+            newMentorId = m3Mentor.id;
+            newForm.jumlah_apl = m3Mentor.total_apps;
+            newForm.target = m3Mentor.target;
+            newForm.realisasi = m3Mentor.realization;
+          }
+        }
+
+        setRepsIds(newRepsIds);
+        setMentorId(newMentorId);
+        setForm(newForm);
+      } catch (err) {
+        console.error("Failed to load existing data", err);
+      } finally {
+        setLoadingData(false);
+      }
+    };
+    fetchExistingData();
+  }, [month2, month3, initialYear]);
+
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!month1) e.month1 = "Bulan wajib dipilih";
     if (!month2) e.month2 = "Bulan wajib dipilih";
     if (!month3) e.month3 = "Bulan wajib dipilih";
-    if (!form.jumlah_aplikasi) e.jumlah_aplikasi = "Wajib diisi";
     if (!form.jumlah_apl) e.jumlah_apl = "Wajib diisi";
     if (!form.target) e.target = "Wajib diisi";
     if (!form.realisasi) e.realisasi = "Wajib diisi";
@@ -54,7 +107,28 @@ export default function EditPage() {
     if (!validate()) return;
     setLoading(true);
     try {
-      await new Promise((r) => setTimeout(r, 800));
+      const promises = [];
+      const currentYear = initialYear;
+
+      if (month2) {
+        if (form.perangkat_daerah && repsIds[1]) promises.push(updateAppReplication(repsIds[1], { institution_id: 1, month: Number(month2), year: currentYear, total_replications: Number(form.perangkat_daerah) }));
+        if (form.kabupaten && repsIds[2]) promises.push(updateAppReplication(repsIds[2], { institution_id: 2, month: Number(month2), year: currentYear, total_replications: Number(form.kabupaten) }));
+        if (form.pemda && repsIds[3]) promises.push(updateAppReplication(repsIds[3], { institution_id: 3, month: Number(month2), year: currentYear, total_replications: Number(form.pemda) }));
+        if (form.kementerian && repsIds[4]) promises.push(updateAppReplication(repsIds[4], { institution_id: 4, month: Number(month2), year: currentYear, total_replications: Number(form.kementerian) }));
+      }
+
+      if (month3 && mentorId) {
+        promises.push(updateMentoringPerformance(mentorId, {
+          month: Number(month3),
+          year: currentYear,
+          total_apps: Number(form.jumlah_apl),
+          target: Number(form.target),
+          realization: Number(form.realisasi),
+        }));
+      }
+
+      await Promise.all(promises);
+
       setSuccess(true);
       setTimeout(() => router.push(`/${team}/dashboard`), 1500);
     } catch {
@@ -126,39 +200,15 @@ export default function EditPage() {
           </div>
         )}
 
-        {/* ── ROW 1: Section 1 & 2 berdampingan, sama tinggi ── */}
-        <div style={S.row2}>
-
-          {/* Card kiri */}
-          <div style={S.card}>
-            <div style={S.cardTitle}><span style={S.dot} />Edit Rekapitulasi Replikasi Aplikasi</div>
-            <div style={S.divider} />
-            <SelectMonth value={month1} onChange={(v) => { setMonth1(v); setErrors((p) => ({ ...p, month1: "" })); }} error={errors.month1} />
-            <InputField fieldKey="jumlah_aplikasi" label="Jumlah Aplikasi" required />
-
-            {/* Catatan pengisian */}
-            <div style={{ flex: 1, marginTop: "8px", background: "#f8fafc", borderRadius: "10px", border: "1px solid #e2e8f0", padding: "18px 20px", display: "flex", flexDirection: "column", gap: "10px", minHeight: "100px" }}>
-              <div style={{ fontSize: "11px", fontWeight: "700", color: "#475569", letterSpacing: "0.8px", textTransform: "uppercase" as const }}>Catatan Pengisian</div>
-              <div style={{ display: "flex", flexDirection: "column" as const, gap: "8px" }}>
-                {[
-                  "Pastikan bulan yang dipilih sesuai data yang ingin diperbarui.",
-                  "Jumlah aplikasi merujuk pada total aplikasi yang direplikasi.",
-                  "Perubahan akan langsung tercermin pada grafik dashboard.",
-                ].map((tip, i) => (
-                  <div key={i} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
-                    <span style={{ width: "18px", height: "18px", borderRadius: "50%", background: "#e0f2fe", color: "#0369a1", fontSize: "10px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "1px" }}>{i + 1}</span>
-                    <span style={{ fontSize: "12.5px", color: "#64748b", lineHeight: "1.6" }}>{tip}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Card kanan */}
+        {/* ── ROW 1 ── */}
+        <div style={{ marginBottom: "16px", opacity: loadingData ? 0.6 : 1, pointerEvents: loadingData ? "none" : "auto" }}>
+          {/* Card */}
           <div style={S.card}>
             <div style={S.cardTitle}><span style={S.dot} />Edit Rekapitulasi Per KD/KABKO/Lembaga</div>
             <div style={S.divider} />
-            <SelectMonth value={month2} onChange={(v) => { setMonth2(v); setErrors((p) => ({ ...p, month2: "" })); }} error={errors.month2} />
+            <div style={{ maxWidth: "400px", marginBottom: "14px" }}>
+              <SelectMonth value={month2} onChange={(v) => { setMonth2(v); setErrors((p) => ({ ...p, month2: "" })); }} error={errors.month2} />
+            </div>
             <div style={S.grid2}>
               <InputField fieldKey="perangkat_daerah" label="Perangkat Daerah" />
               <InputField fieldKey="kabupaten" label="Kabupaten/Kota" />
@@ -169,7 +219,7 @@ export default function EditPage() {
         </div>
 
         {/* ── ROW 2: Section 3 full width ── */}
-        <div style={{ marginBottom: "16px" }}>
+        <div style={{ marginBottom: "16px", opacity: loadingData ? 0.6 : 1, pointerEvents: loadingData ? "none" : "auto" }}>
           <div style={S.card}>
             <div style={S.cardTitle}><span style={S.dot} />Edit Progress Pendampingan Aplikasi</div>
             <div style={S.divider} />
