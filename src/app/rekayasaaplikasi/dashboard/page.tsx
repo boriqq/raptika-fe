@@ -6,7 +6,7 @@
     BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
     CartesianGrid, Legend,
   } from "recharts";
-  import { getAppReplicationsSummary, getAppReplications, getMentoringPerformances, exportReport } from "@/services/api";
+  import { getAppReplicationsSummary, getAppReplications, getMentoringPerformances, exportRekayasaReport } from "@/services/api";
 
   const MONTHS = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGS","SEP","OKT","NOV","DES"];
 
@@ -138,14 +138,27 @@
 
     const handleUnduh = async () => {
       try {
-        const blob = await exportReport(team, currentYear);
+        const blob = await exportRekayasaReport(currentYear);
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `APTIKA_Tools_${teamLabel}_${currentYear}.csv`;
+        a.download = `APTIKA_Tools_${teamLabel}_${currentYear}.xlsx`;
         a.click();
       } catch {
         alert("Gagal mengunduh. Pastikan BE aktif.");
+      }
+    };
+
+    const handleUnduhBulanan = async (year: number, month: number) => {
+      try {
+        const blob = await exportRekayasaReport(year, month);
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `APTIKA_Tools_${teamLabel}_${year}_${MONTHS[month - 1]}.xlsx`;
+        a.click();
+      } catch {
+        alert("Gagal mengunduh data bulanan. Pastikan BE aktif.");
       }
     };
 
@@ -377,13 +390,9 @@
                         <span style={{ fontSize: "12px", color: "#475569", fontWeight: "500" }}>{m} {year}</span>
                         <div style={{ display: "flex", gap: "6px" }}>
                           <button
-                            onClick={() => router.push(`/rekayasaaplikasi/history/${year}/${i + 1}`)}
-                            style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                          >Lihat</button>
-                          <button
-                            onClick={() => router.push(`/rekayasaaplikasi/edit?year=${year}&month=${i + 1}`)}
-                            style={{ background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-                          >Edit</button>
+                            onClick={() => handleUnduhBulanan(year, i + 1)}
+                            style={{ background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+                          >Unduh</button>
                         </div>
                       </div>
                     ))}

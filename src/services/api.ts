@@ -82,6 +82,22 @@ export const exportReport = async (team: string, year: number) => {
   return res.data;
 };
 
+export const exportIntopReport = async (year: number, month?: number) => {
+  const res = await api.get("/intop/export", {
+    params: { year, month },
+    responseType: "blob",
+  });
+  return res.data;
+};
+
+export const exportRekayasaReport = async (year: number, month?: number) => {
+  const res = await api.get("/rekayasa/export", {
+    params: { year, month },
+    responseType: "blob",
+  });
+  return res.data;
+};
+
 // ─── REKAYASA APLIKASI ──────────────────────────────────
 export const getAppReplicationsSummary = async (year?: number) => {
   const res = await api.get("/rekayasa/application-replications/summary", { params: { year } });

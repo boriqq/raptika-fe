@@ -6,7 +6,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   CartesianGrid, Legend,
 } from "recharts";
-import { getIntopMandateServiceSummaries, getServiceCatalogs, getIntegrationSummaries, exportReport } from "@/services/api";
+import { getIntopMandateServiceSummaries, getServiceCatalogs, getIntegrationSummaries, exportIntopReport } from "@/services/api";
 
 const MONTHS = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGS","SEP","OKT","NOV","DES"];
 
@@ -108,13 +108,26 @@ export default function DashboardIntegrasi() {
 
   const handleUnduh = async () => {
     try {
-      const blob = await exportReport(TEAM_ROUTE, currentYear);
+      const blob = await exportIntopReport(currentYear);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `APTIKA_Tools_${TEAM_LABEL}_${currentYear}.csv`;
+      a.download = `APTIKA_Tools_${TEAM_LABEL}_${currentYear}.xlsx`;
       a.click();
     } catch { alert("Gagal mengunduh. Pastikan BE aktif."); }
+  };
+
+  const handleUnduhBulanan = async (year: number, month: number) => {
+    try {
+      const blob = await exportIntopReport(year, month);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `APTIKA_Tools_${TEAM_LABEL}_${year}_${MONTHS[month - 1]}.xlsx`;
+      a.click();
+    } catch {
+      alert("Gagal mengunduh data bulanan. Pastikan BE aktif.");
+    }
   };
 
   // Style helpers
@@ -368,8 +381,7 @@ export default function DashboardIntegrasi() {
                     <div key={m} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 14px", borderBottom: i < 11 ? "1px solid #f1f5f9" : "none", background: "white" }}>
                       <span style={{ fontSize: "12px", color: "#475569", fontWeight: "500" }}>{m} {year}</span>
                       <div style={{ display: "flex", gap: "6px" }}>
-                        <button onClick={() => router.push(`/integrasiinteroperabilitas/history/${year}/${i + 1}`)} style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Lihat</button>
-                        <button onClick={() => router.push(`/integrasiinteroperabilitas/edit?year=${year}&month=${i + 1}`)} style={{ background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Edit</button>
+                        <button onClick={() => handleUnduhBulanan(year, i + 1)} style={{ background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0", padding: "4px 12px", borderRadius: "6px", fontSize: "11px", fontWeight: "600", cursor: "pointer", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Unduh</button>
                       </div>
                     </div>
                   ))}
