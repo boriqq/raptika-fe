@@ -8,9 +8,9 @@ const TEAMS = [
   { name: "Rekayasa Aplikasi",           key: "rekayasaaplikasi" },
   { name: "Integrasi-Interoperabilitas", key: "integrasiinteroperabilitas" },
   { name: "Pengelolaan Aplikasi",        key: "pengelolaanaplikasi" },
-  { name: "SIDEBAR Jabar",               key: "sidebar" },
-  { name: "SMART Jabar",                 key: "smart" },
-  { name: "SADAjabar",                   key: "sada" },
+  { name: "SIDEBAR Jabar",               key: "sidebarjabar" },
+  { name: "SMART Jabar",                 key: "smartjabar" },
+  { name: "SADAjabar",                   key: "sadajabar" },
 ];
 
 function AptikaLogo({ size = 32 }: { size?: number }) {

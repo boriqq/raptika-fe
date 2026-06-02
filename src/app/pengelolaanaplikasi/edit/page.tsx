@@ -321,37 +321,37 @@ export default function EditPage() {
 
         {/* ── 8b: REKAP KERENTANAN PER PD ── */}
         <div style={S.card}>
-          <div style={S.cardTitle}><span style={S.dot} />Edit Rekap Kerentanan Aplikasi Per Perangkat Daerah</div>
-          <div style={S.divider} />
-          <SelectMonth value={month8b} onChange={setMonth8b} />
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {KERENTANAN_PD_LIST.map((pd) => (
-              <div key={pd} style={S.fieldGroup}>
-                <label style={S.label}>{pd}</label>
-                <div style={S.inputWrap()} className="input-wrap-focus">
-                  <input type="number" placeholder="0" value={kerentananPD[pd] || ""} onChange={(e) => setKerentananPD({ ...kerentananPD, [pd]: e.target.value })} style={S.input} />
-                </div>
+        <div style={S.cardTitle}><span style={S.dot} />Form Rekap Kerentanan Aplikasi Per Perangkat Daerah</div>
+        <div style={S.divider} />
+        <SelectMonth value={month8b} onChange={setMonth8b} />
+        <div style={S.grid2}>
+          {KERENTANAN_PD_LIST.map((pd) => (
+            <div key={pd} style={S.fieldGroup}>
+              <label style={S.label}>{pd}</label>
+              <div style={S.inputWrap()} className="input-wrap-focus">
+                <input type="number" placeholder="0" value={kerentananPD[pd] || ""} onChange={(e) => setKerentananPD({ ...kerentananPD, [pd]: e.target.value })} style={S.input} />
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
+      </div>
 
         {/* ── 9: KATALAPS KAB/KOTA ── */}
         <div style={S.card}>
-          <div style={S.cardTitle}><span style={S.dot} />Edit KATALAPS Kabupaten Kota</div>
-          <div style={S.divider} />
-          <SelectMonth value={month9} onChange={setMonth9} />
-          <div style={S.grid2}>
-            {KABKOTA_LIST.map((kk) => (
-              <div key={kk} style={S.fieldGroup}>
-                <label style={S.label}>{kk}</label>
-                <div style={S.inputWrap()} className="input-wrap-focus">
-                  <input type="number" placeholder="0" value={katalaps[kk] || ""} onChange={(e) => setKatalaps({ ...katalaps, [kk]: e.target.value })} style={S.input} />
-                </div>
+        <div style={S.cardTitle}><span style={S.dot} />Form KATALAPS Kabupaten Kota</div>
+        <div style={S.divider} />
+        <SelectMonth value={month9} onChange={setMonth9} />
+        <div style={S.grid2}>
+          {KABKOTA_LIST.map((kk) => (
+            <div key={kk} style={S.fieldGroup}>
+              <label style={S.label}>{kk}</label>
+              <div style={S.inputWrap()} className="input-wrap-focus">
+                <input type="number" placeholder="0" value={katalaps[kk] || ""} onChange={(e) => setKatalaps({ ...katalaps, [kk]: e.target.value })} style={S.input} />
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
+      </div>
 
         {/* ── 10 & 11: EMAIL + DRIVE (2 kolom) ── */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>

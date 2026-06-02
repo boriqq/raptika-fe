@@ -592,7 +592,7 @@ export default function DashboardPengelolaan() {
                 ].map((row) => (
                   <tr key={row.key}>
                     <td style={{ ...S.tdL, fontWeight: "600" }}>{row.label}</td>
-                    {DUMMY_EMAIL.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key].toLocaleString()}</td>)}
+                    {DUMMY_EMAIL.map((d, i) => <td key={i} style={S.td}>{(d as any)[row.key]}</td>)}
                     {MONTHS.slice(3).map((m) => <td key={m} style={S.td}></td>)}
                   </tr>
                 ))}
@@ -625,7 +625,7 @@ export default function DashboardPengelolaan() {
                 <tbody>
                   <tr>
                     <td style={{ ...S.tdL, fontWeight: "600" }}>JUMLAH USER</td>
-                    {DUMMY_DRIVE.map((d, i) => <td key={i} style={S.td}>{d.user.toLocaleString()}</td>)}
+                    {DUMMY_DRIVE.map((d, i) => <td key={i} style={S.td}>{d.user}</td>)}
                     {MONTHS.slice(3).map((m) => <td key={m} style={S.td}></td>)}
                   </tr>
                 </tbody>
